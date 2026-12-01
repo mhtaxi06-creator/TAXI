@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MH Taxi médical et privé - Nice</title>
+<style>
+  body{font-family:Arial,Helvetica,sans-serif;background:#f3f6fa;color:#1b2a3a;margin:0;padding:16px;font-size:18px}
+  .wrap{max-width:640px;margin:0 auto}
+  h1{font-size:26px;margin:8px 0 4px;color:#0b4f8a}
+  .sub{margin:0 0 18px;color:#44566a;font-size:16px}
+  .card{background:#fff;border-radius:12px;padding:16px;margin-bottom:16px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+  h3{margin:0 0 10px;font-size:19px}
+  label{display:block;margin:12px 0 4px;font-weight:bold;font-size:16px}
+  input,select,textarea{width:100%;box-sizing:border-box;padding:12px;font-size:18px;border:1px solid #9fb0c3;border-radius:8px;background:#fff}
+  .choix label{display:flex;align-items:center;gap:10px;font-weight:normal;font-size:18px;margin:8px 0}
+  .choix input{width:22px;height:22px}
+  button{width:100%;padding:15px;font-size:19px;border:0;border-radius:10px;cursor:pointer;margin-top:8px}
+  .ajout{background:#e3edf8;color:#0b4f8a;font-weight:bold}
+  .envoi{background:#25a244;color:#fff;font-weight:bold}
+  .hidden{display:none}
+  .err{color:#b00020;font-weight:bold;margin-top:10px}
+  .note{font-size:14px;color:#556;text-align:center;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>MH Taxi médical et privé</h1>
+  <p class="sub">Demande de transport - Trajets au départ ou à destination de Nice</p>
+
+  <div class="card">
+    <h3>Vos coordonnées</h3>
+    <label for="nom">Nom et prénom du patient</label>
+    <input id="nom" type="text" autocomplete="name">
+    <label for="tel">Numéro de téléphone</label>
+    <input id="tel" type="tel" autocomplete="tel">
+  </div>
+
+  <div class="card choix">
+    <h3>Combien de trajets ?</h3>
+    <label><input type="radio" name="mode" value="unique" checked> Un seul trajet</label>
+    <label><input type="radio" name="mode" value="plusieurs"> Plusieurs trajets</label>
+  </div>
+
+  <div id="trips"></div>
+
+  <button id="ajout" class="ajout hidden" type="button">+ Ajouter un autre trajet</button>
+  <button id="envoi" class="envoi" type="button">Envoyer ma demande par WhatsApp</button>
+  <div id="err" class="err"></div>
+  <p class="note">WhatsApp va s'ouvrir avec votre message déjà rédigé. Il vous suffit d'appuyer sur envoyer.</p>
+</div>
+
+<script>
+var PHONE = "33674345252";
+var tripsBox = document.getElementById("trips");
+var ajoutBtn = document.getElementById("ajout");
+var errBox = document.getElementById("err");
+
+function nouveauTrajet() {
+  var d = document.createElement("div");
+  d.className = "card trip";
+  d.innerHTML =
+    '<h3 class="titre"></h3>' +
+    '<label>Type de rendez-vous</label>' +
+    '<select class="type">' +
+      '<option>Consultation</option>' +
+      "<option>Entrée d'hospitalisation</option>" +
+      '<option>Dialyse</option>' +
+      '<option>Radiothérapie</option>' +
+      '<option>Chimiothérapie</option>' +
+      '<option>Kiné</option>' +
+      '<option>Autre</option>' +
+    '</select>' +
+    '<div class="autre hidden"><label>Précisez</label><input class="precision" type="text"></div>' +
+    '<label>Date du rendez-vous</label><input class="date" type="date">' +
+    "<label>Heure du rendez-vous</label><input class=\"heure\" type=\"time\">" +
+    "<label>Adresse de départ</label><input class=\"depart\" type=\"text\" placeholder=\"Numéro, rue, ville\">" +
+    "<label>Destination (établissement et adresse)</label><input class=\"dest\" type=\"text\">" +
+    "<label>Remarque (facultatif)</label><textarea class=\"remarque\" rows=\"2\" placeholder=\"Fauteuil roulant, aide à la marche, étage...\"></textarea>";
+  tripsBox.appendChild(d);
+  numeroter();
+}
+
+function numeroter() {
+  var t = tripsBox.querySelectorAll(".trip");
+  for (var i = 0; i < t.length; i++) {
+    t[i].querySelector(".titre").textContent = t.length > 1 ? "Trajet " + (i + 1) : "Votre trajet";
+  }
+}
+
+function modeActuel() {
+  return document.querySelector('input[name="mode"]:checked').value;
+}
+
+function appliquerMode() {
+  if (modeActuel() === "unique") {
+    var t = tripsBox.querySelectorAll(".trip");
+    for (var i = t.length - 1; i > 0; i--) tripsBox.removeChild(t[i]);
+    ajoutBtn.classList.add("hidden");
+  } else {
+    ajoutBtn.classList.remove("hidden");
+  }
+  numeroter();
+}
+
+tripsBox.addEventListener("change", function (e) {
+  if (e.target.classList.contains("type")) {
+    var bloc = e.target.parentNode.querySelector(".autre");
+    if (e.target.value === "Autre") bloc.classList.remove("hidden");
+    else bloc.classList.add("hidden");
+  }
+});
+
+document.querySelectorAll('input[name="mode"]').forEach(function (r) {
+  r.addEventListener("change", appliquerMode);
+});
+
+ajoutBtn.addEventListener("click", nouveauTrajet);
+
+function formaterDate(v) {
+  var p = v.split("-");
+  return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : v;
+}
+
+document.getElementById("envoi").addEventListener("click", function () {
+  errBox.textContent = "";
+  var nom = document.getElementById("nom").value.trim();
+  var tel = document.getElementById("tel").value.trim();
+  if (!nom || !tel) { errBox.textContent = "Merci d'indiquer votre nom et votre téléphone."; return; }
+
+  var msg = "Bonjour, demande de transport\n\nPatient : " + nom + "\nTéléphone : " + tel + "\n";
+  var trajets = tripsBox.querySelectorAll(".trip");
+  for (var i = 0; i < trajets.length; i++) {
+    var t = trajets[i];
+    var type = t.querySelector(".type").value;
+    var prec = t.querySelector(".precision").value.trim();
+    var date = t.querySelector(".date").value;
+    var heure = t.querySelector(".heure").value;
+    var dep = t.querySelector(".depart").value.trim();
+    var dest = t.querySelector(".dest").value.trim();
+    var rem = t.querySelector(".remarque").value.trim();
+    if (!date || !heure || !dep || !dest) {
+      errBox.textContent = "Merci de compléter la date, l'heure, le départ et la destination" + (trajets.length > 1 ? " du trajet " + (i + 1) + "." : ".");
+      return;
+    }
+    if (type === "Autre" && prec) type = "Autre : " + prec;
+    msg += "\n--- Trajet " + (i + 1) + " ---\n" +
+      "Type : " + type + "\n" +
+      "Date : " + formaterDate(date) + "\n" +
+      "Heure : " + heure + "\n" +
+      "Départ : " + dep + "\n" +
+      "Destination : " + dest + "\n";
+    if (rem) msg += "Remarque : " + rem + "\n";
+  }
+  window.location.href = "https://wa.me/" + PHONE + "?text=" + encodeURIComponent(msg);
+});
+
+nouveauTrajet();
+</script>
+</body>
+</html>
